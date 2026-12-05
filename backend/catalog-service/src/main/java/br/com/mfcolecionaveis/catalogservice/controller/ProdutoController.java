@@ -15,7 +15,6 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
-import org.springframework.web.server.ResponseStatusException;
 
 import br.com.mfcolecionaveis.catalogservice.controller.mapper.ProdutoApiMapper;
 import br.com.mfcolecionaveis.catalogservice.dto.ProdutoRequestDTO;
@@ -35,10 +34,7 @@ public class ProdutoController {
 
     @GetMapping("/{id}")
     public ProdutoResponseDTO buscarPorId(@PathVariable UUID id) {
-        return produtoService.findById(id)
-                .map(produtoApiMapper::toResponse)
-                .orElseThrow(() -> new ResponseStatusException(
-                        HttpStatus.NOT_FOUND, "Produto não encontrado"));
+        return produtoApiMapper.toResponse(produtoService.findById(id));
     }
 
     @GetMapping("/buscar-por-nome")

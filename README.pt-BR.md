@@ -46,18 +46,20 @@ MF_Sistema/
 
 ## Desenvolvimento local
 
-A configuração atual do Docker Compose sobe o `catalog-service` e seu banco PostgreSQL 17. O arquivo Compose fica na raiz do repositório; o `.env` local nessa pasta fornece `POSTGRES_PASSWORD` e é ignorado pelo Git. O Flyway controla o esquema do banco por scripts SQL versionados em `backend/catalog-service/src/main/resources/db/migration`. A migração `V1__create_produtos.sql` cria a tabela inicial `produtos`, e `V2__add_franquia_to_produtos.sql` adiciona a franquia do produto.
+A configuração em `compose.yaml`, na raiz, sobe bancos PostgreSQL 17 separados para Catálogo e Inventory, `catalog-service`, `inventory-service`, Eureka (`discovery-server`) e `config-server`. O `.env` ignorado da raiz fornece `POSTGRES_PASSWORD` e `INVENTORY_DB_PASSWORD`. O Flyway controla o esquema de cada serviço por migrações SQL versionadas dentro do respectivo diretório.
 
 Execute estes comandos a partir da raiz do repositório:
 
 ```powershell
-docker compose up --build -d
-docker compose ps
-docker compose logs --tail=100 catalog-service
-docker compose exec catalog-db psql -U catalog_user -d catalog_db
+docker compose -f compose.yaml up --build -d
+docker compose -f compose.yaml ps
+docker compose -f compose.yaml logs --tail=100 catalog-service
+docker compose -f compose.yaml exec catalog-db psql -U catalog_user -d catalog_db
 ```
 
-O serviço fica disponível em `http://localhost:8081` e o PostgreSQL em `localhost:5432`. As rotas do catálogo incluem `GET /produtos`, `GET /produtos/{id}`, buscas por nome, franquia e número da figura, `POST /produtos`, `PUT /produtos/{id}`, `DELETE /produtos/{id}` (desativação lógica) e `PATCH /produtos/{id}/ativar`. O `DELETE` e a ativação respondem `204 No Content`. A suíte Maven tem 23 testes aprovados entre contexto, service e validações; as rotas também foram exercitadas manualmente com PostgreSQL. O volume nomeado `catalog_db_data` mantém os dados do banco quando os containers param. `docker compose down -v` também remove esse volume e os dados. A tabela `produto_laboratorio` usada na prática de SQL era temporária e não faz parte do esquema da aplicação.
+O catálogo fica disponível em `http://localhost:8081`; Inventory em `http://localhost:8082`, Eureka em `http://localhost:8761` e Config Server em `http://localhost:8888`. Catálogo e Inventory já apareceram como `UP` no Eureka. O Catálogo usa a porta local `5432`; Inventory usa `5433`. As rotas do catálogo incluem `GET /produtos`, `GET /produtos/{id}`, buscas por nome, franquia e número da figura, `POST /produtos`, `PUT /produtos/{id}`, `DELETE /produtos/{id}` (desativação lógica) e `PATCH /produtos/{id}/ativar`. O `DELETE` e a ativação respondem `204 No Content`. Testes de service, validação e controller do catálogo fazem parte da suíte.
+
+O primeiro fluxo do Inventory está implementado: `POST /estoque/entradas` recebe `produtoId` e `quantidade`, consulta o Catálogo via Eureka, aloca Funkos normais em posições livres (criando caixas quando necessário) e persiste as caixas/posições no banco próprio. `GET /estoque/produtos/{produtoId}/localizacoes` consulta os endereços físicos. A entrada e a consulta foram exercitadas contra o PostgreSQL real; o usuário confirmou as posições retornadas e a persistência das seis vagas da caixa. Testes de service, controller e contexto também foram executados com sucesso. Ainda faltam histórico de movimentações, identificação do operador, prevenção de entradas duplicadas e fluxos de saída/devolução. Os volumes `catalog_db_data` e `inventory_db_data` preservam os bancos quando os containers param. `docker compose -f compose.yaml down -v` também remove esses volumes e os dados.
 
 ## Arquitetura inicial
 
@@ -87,7 +89,7 @@ Serviços terão limites claros e serão donos dos próprios dados. A Olist cont
 - Imutabilidade sempre que fizer sentido. Entidades persistidas podem precisar de construtores e mapeamentos específicos do JPA; isso será tratado sem expor setters públicos.
 - Herança será usada com parcimônia, quando houver uma relação “é um” estável. Composição será preferida quando representar melhor o domínio.
 - APIs versionadas, validação de entrada, tratamento consistente de erros, logs e testes automatizados focados nas regras de negócio.
-- Testes automatizados fazem parte do projeto. Em 19/11, `mvn test` passou com 23 testes de contexto, service e validações. Testes automatizados do controller ainda estão pendentes.
+- Testes automatizados fazem parte do projeto. Existem testes de contexto, service, validação e controller para os fluxos já implementados; execuções recentes foram informadas como bem-sucedidas.
 - Docker e Docker Compose para executar a aplicação e suas dependências localmente.
 
 ## Caminho de construção

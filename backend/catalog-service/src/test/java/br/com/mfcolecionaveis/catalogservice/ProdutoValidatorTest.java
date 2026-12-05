@@ -15,6 +15,8 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
+import br.com.mfcolecionaveis.catalogservice.exception.EanJaCadastradoException;
+import br.com.mfcolecionaveis.catalogservice.exception.SkuJaCadastradoException;
 import br.com.mfcolecionaveis.catalogservice.model.DadosCadastraisProduto;
 import br.com.mfcolecionaveis.catalogservice.model.Produto;
 import br.com.mfcolecionaveis.catalogservice.model.TipoProduto;
@@ -25,6 +27,7 @@ import br.com.mfcolecionaveis.catalogservice.model.vo.NumeroFigura;
 import br.com.mfcolecionaveis.catalogservice.model.vo.Sku;
 import br.com.mfcolecionaveis.catalogservice.repository.ProdutoRepository;
 import br.com.mfcolecionaveis.catalogservice.validation.ProdutoValidator;
+
 
 @ExtendWith(MockitoExtension.class)
 class ProdutoValidatorTest {
@@ -53,8 +56,8 @@ class ProdutoValidatorTest {
     void naoDeveValidarCadastroQuandoSkuJaExiste() {
         when(produtoRepository.existePorSku(produto.getSku())).thenReturn(true);
 
-        IllegalArgumentException erro = assertThrows(
-                IllegalArgumentException.class,
+        SkuJaCadastradoException erro = assertThrows(
+                SkuJaCadastradoException.class,
                 () -> produtoValidator.validarCadastro(produto));
 
         assertEquals("SKU já cadastrado", erro.getMessage());
@@ -66,8 +69,8 @@ class ProdutoValidatorTest {
         when(produtoRepository.existePorSku(produto.getSku())).thenReturn(false);
         when(produtoRepository.existePorEan(produto.getEan())).thenReturn(true);
 
-        IllegalArgumentException erro = assertThrows(
-                IllegalArgumentException.class,
+        EanJaCadastradoException erro = assertThrows(
+                EanJaCadastradoException.class,
                 () -> produtoValidator.validarCadastro(produto));
 
         assertEquals("EAN já cadastrado", erro.getMessage());
@@ -99,8 +102,8 @@ class ProdutoValidatorTest {
         DadosCadastraisProduto dados = dadosAtualizados(novoSku, produto.getEan());
         when(produtoRepository.existePorSku(novoSku)).thenReturn(true);
 
-        IllegalArgumentException erro = assertThrows(
-                IllegalArgumentException.class,
+        SkuJaCadastradoException erro = assertThrows(
+                SkuJaCadastradoException.class,
                 () -> produtoValidator.validarAtualizacao(produto, dados));
 
         assertEquals("SKU já cadastrado", erro.getMessage());
@@ -112,8 +115,8 @@ class ProdutoValidatorTest {
         DadosCadastraisProduto dados = dadosAtualizados(produto.getSku(), novoEan);
         when(produtoRepository.existePorEan(novoEan)).thenReturn(true);
 
-        IllegalArgumentException erro = assertThrows(
-                IllegalArgumentException.class,
+        EanJaCadastradoException erro = assertThrows(
+                EanJaCadastradoException.class,
                 () -> produtoValidator.validarAtualizacao(produto, dados));
 
         assertEquals("EAN já cadastrado", erro.getMessage());

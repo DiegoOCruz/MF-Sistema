@@ -339,6 +339,10 @@ stateDiagram-v2
 15. Vídeo de expedição é local, não vai ao banco de dados, e é apagado três meses após ser gravado. Venda presencial sem embalagem não cria vídeo.
 16. Acesso é configurado por administrador com permissões liga/desliga por módulo funcional; módulos novos podem acrescentar permissões.
 
-## Próxima validação
+## Estado da implementação
 
-As decisões iniciais já foram documentadas e a implementação começou pelo `catalog-service`. O modelo de `Produto` foi separado da entidade JPA; o repositório e o adaptador fazem a persistência; `ProdutoService` coordena as operações e `ProdutoValidator` concentra as regras de unicidade. As rotas de catálogo foram exercitadas manualmente contra PostgreSQL. Em 19/11, `mvn test` passou com 23 testes de contexto, service e validação. O próximo recorte é padronizar os erros HTTP, testar o controller e depois desenhar a entrada física e a alocação nas caixas/posições.
+O catálogo tem o modelo `Produto` separado da entidade JPA, repositório e adaptador de persistência, service e validator. A API cobre cadastro, consulta, atualização e desativação/reativação. Testes de contexto, service, validação e controller fazem parte da suíte.
+
+No Inventory, o primeiro fluxo vertical está implementado. `EntradaEstoqueService` consulta o produto pelo `CatalogClient` (Eureka/LoadBalancer), valida que esteja ativo e seja `FUNKO_NORMAL`, aloca a quantidade nas posições livres e persiste as caixas alteradas. Uma caixa numerada tem seis posições, e a consulta `GET /estoque/produtos/{produtoId}/localizacoes` retorna cada localização física. A migração Flyway V1, entidades JPA, chave composta `(caixa_numero, numero_posicao)`, mapper e adapter persistem as seis posições por caixa. O endpoint `POST /estoque/entradas` e a consulta foram exercitados contra PostgreSQL real. Os testes de service, controller e contexto do Inventory foram informados como aprovados.
+
+Esse recorte ainda não tem ledger/histórico de movimentações nem identificador da operação de entrada; portanto, chamadas POST repetidas podem alocar unidades repetidas. Próxima fatia: introduzir movimentações auditáveis (entrada, saída, cancelamento e devolução), associar usuário/data e definir proteção contra repetição antes de implementar expedição. Depois, avançar para os locais `SN` de Funkos médios/grandes e o saldo legado de action figures.

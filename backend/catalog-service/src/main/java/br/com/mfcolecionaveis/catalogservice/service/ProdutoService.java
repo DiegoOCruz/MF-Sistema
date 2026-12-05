@@ -1,11 +1,11 @@
 package br.com.mfcolecionaveis.catalogservice.service;
 
 import java.util.List;
-import java.util.Optional;
 import java.util.UUID;
 
 import org.springframework.stereotype.Service;
 
+import br.com.mfcolecionaveis.catalogservice.exception.ProdutoNaoEncontradoException;
 import br.com.mfcolecionaveis.catalogservice.model.DadosCadastraisProduto;
 import br.com.mfcolecionaveis.catalogservice.model.Produto;
 import br.com.mfcolecionaveis.catalogservice.repository.ProdutoRepository;
@@ -27,8 +27,9 @@ public class ProdutoService {
         return produtoRepository.salvar(produto);
     }
 
-    public Optional<Produto> findById(UUID id) {
-        return produtoRepository.buscarPorId(id);
+    public Produto findById(UUID id) {
+        return produtoRepository.buscarPorId(id)
+                .orElseThrow(() -> new ProdutoNaoEncontradoException("Produto não encontrado: " + id));
     }
 
     public List<Produto> findByFranquia(String franquia) {
@@ -48,28 +49,20 @@ public class ProdutoService {
     }
 
     public Produto update(UUID id, DadosCadastraisProduto dados) {
-        Optional<Produto> produtoToUpdate = findById(id);
-        if (produtoToUpdate.isEmpty()) {
-            throw new IllegalArgumentException("Produto não encontrado");
-        }
-        Produto existente = produtoToUpdate.get();
+        Produto existente = findById(id);
         produtoValidator.validarAtualizacao(existente, dados);
         existente.atualizarDadosCadastrais(dados);
         return produtoRepository.salvar(existente);
     }
 
     public void desativar(UUID id) {
-        Produto existente = findById(id)
-                .orElseThrow(() -> new IllegalArgumentException("Produto não encontrado"));
-
+        Produto existente = findById(id);
         existente.desativar();
         produtoRepository.salvar(existente);
     }
 
     public void ativar(UUID id) {
-        Produto existente = findById(id)
-                .orElseThrow(() -> new IllegalArgumentException("Produto não encontrado"));
-
+        Produto existente = findById(id);
         existente.ativar();
         produtoRepository.salvar(existente);
     }

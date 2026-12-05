@@ -15,6 +15,29 @@ services:
       timeout: 3s
       retries: 10
 
+  inventory-db:
+    image: postgres:17
+    environment:
+      POSTGRES_DB: inventory_db
+      POSTGRES_USER: inventory_user
+      POSTGRES_PASSWORD: "${INVENTORY_DB_PASSWORD:?Defina INVENTORY_DB_PASSWORD no .env da raiz}"
+    ports:
+      - "5433:5432"
+    volumes:
+      - inventory_db_data:/var/lib/postgresql/data
+    healthcheck:
+      test: [ "CMD-SHELL", "pg_isready -U inventory_user -d inventory_db" ]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  discovery-server:
+    build:
+      context: ./backend/discovery-server
+      dockerfile: Dockerfile
+    ports:
+      - "8761:8761"
+
   catalog-service:
     build:
       context: ./backend/catalog-service
@@ -22,14 +45,56 @@ services:
     depends_on:
       catalog-db:
         condition: service_healthy
+      discovery-server:
+        condition: service_started
+      config-server:
+        condition: service_healthy
     environment:
+      CONFIG_SERVER_URL: http://config-server:8888
       SPRING_DATASOURCE_URL: jdbc:postgresql://catalog-db:5432/catalog_db
       SPRING_DATASOURCE_USERNAME: catalog_user
       SPRING_DATASOURCE_PASSWORD: "${POSTGRES_PASSWORD}"
       SPRING_JPA_HIBERNATE_DDL_AUTO: validate
-      EUREKA_CLIENT_ENABLED: "false"
     ports:
       - "8081:8080"
 
+  inventory-service:
+    build:
+      context: ./backend/inventory-service
+      dockerfile: Dockerfile
+    depends_on:
+      inventory-db:
+        condition: service_healthy
+      discovery-server:
+        condition: service_started
+      config-server:
+        condition: service_healthy
+    environment:
+      CONFIG_SERVER_URL: http://config-server:8888
+      SPRING_DATASOURCE_URL: jdbc:postgresql://inventory-db:5432/inventory_db
+      SPRING_DATASOURCE_USERNAME: inventory_user
+      SPRING_DATASOURCE_PASSWORD: "${INVENTORY_DB_PASSWORD}"
+      SPRING_JPA_HIBERNATE_DDL_AUTO: validate
+    ports:
+      - "8082:8080"
+
+  config-server:
+    build:
+      context: ./backend/config-server
+      dockerfile: Dockerfile
+    ports:
+      - "8888:8888"
+    volumes:
+      - ./backend/config-repo:/config-repo:ro
+    environment:
+      SPRING_CLOUD_CONFIG_SERVER_NATIVE_SEARCH_LOCATIONS: file:/config-repo
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:8888/manage/health"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+      start_period: 15s
+
 volumes:
   catalog_db_data:
+  inventory_db_data:

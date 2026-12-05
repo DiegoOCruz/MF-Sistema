@@ -22,6 +22,7 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
+import br.com.mfcolecionaveis.catalogservice.exception.ProdutoNaoEncontradoException;
 import br.com.mfcolecionaveis.catalogservice.model.DadosCadastraisProduto;
 import br.com.mfcolecionaveis.catalogservice.model.Produto;
 import br.com.mfcolecionaveis.catalogservice.model.TipoProduto;
@@ -76,10 +77,9 @@ class ProdutoServiceTest {
         when(produtoRepository.buscarPorId(produto.getId()))
                 .thenReturn(Optional.of(produto));
 
-        Optional<Produto> encontrado = produtoService.findById(produto.getId());
+        Produto encontrado = produtoService.findById(produto.getId());
 
-        assertTrue(encontrado.isPresent());
-        assertSame(produto, encontrado.get());
+        assertSame(produto, encontrado);
         verify(produtoRepository).buscarPorId(produto.getId());
     }
 
@@ -155,11 +155,11 @@ class ProdutoServiceTest {
         DadosCadastraisProduto dados = dadosAtualizados();
         when(produtoRepository.buscarPorId(idInexistente)).thenReturn(Optional.empty());
 
-        IllegalArgumentException erro = assertThrows(
-                IllegalArgumentException.class,
+        ProdutoNaoEncontradoException erro = assertThrows(
+                ProdutoNaoEncontradoException.class,
                 () -> produtoService.update(idInexistente, dados));
 
-        assertEquals("Produto não encontrado", erro.getMessage());
+        assertEquals("Produto não encontrado: " + idInexistente, erro.getMessage());
         verify(produtoValidator, never()).validarAtualizacao(any(Produto.class), any(DadosCadastraisProduto.class));
         verify(produtoRepository, never()).salvar(any(Produto.class));
     }
@@ -197,11 +197,11 @@ class ProdutoServiceTest {
         UUID idInexistente = UUID.randomUUID();
         when(produtoRepository.buscarPorId(idInexistente)).thenReturn(Optional.empty());
 
-        IllegalArgumentException erro = assertThrows(
-                IllegalArgumentException.class,
+        ProdutoNaoEncontradoException erro = assertThrows(
+                ProdutoNaoEncontradoException.class,
                 () -> produtoService.ativar(idInexistente));
 
-        assertEquals("Produto não encontrado", erro.getMessage());
+        assertEquals("Produto não encontrado: " + idInexistente, erro.getMessage());
         verify(produtoRepository, never()).salvar(any(Produto.class));
     }
 
@@ -232,11 +232,11 @@ class ProdutoServiceTest {
         UUID idInexistente = UUID.randomUUID();
         when(produtoRepository.buscarPorId(idInexistente)).thenReturn(Optional.empty());
 
-        IllegalArgumentException erro = assertThrows(
-                IllegalArgumentException.class,
+        ProdutoNaoEncontradoException erro = assertThrows(
+                ProdutoNaoEncontradoException.class,
                 () -> produtoService.desativar(idInexistente));
 
-        assertEquals("Produto não encontrado", erro.getMessage());
+        assertEquals("Produto não encontrado: " + idInexistente, erro.getMessage());
         verify(produtoRepository, never()).salvar(any(Produto.class));
     }
 

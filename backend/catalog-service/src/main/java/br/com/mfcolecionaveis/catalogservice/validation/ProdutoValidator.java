@@ -2,6 +2,8 @@ package br.com.mfcolecionaveis.catalogservice.validation;
 
 import org.springframework.stereotype.Component;
 
+import br.com.mfcolecionaveis.catalogservice.exception.EanJaCadastradoException;
+import br.com.mfcolecionaveis.catalogservice.exception.SkuJaCadastradoException;
 import br.com.mfcolecionaveis.catalogservice.model.DadosCadastraisProduto;
 import br.com.mfcolecionaveis.catalogservice.model.Produto;
 import br.com.mfcolecionaveis.catalogservice.model.vo.Ean;
@@ -23,13 +25,13 @@ public class ProdutoValidator {
 
     private void validarSkuDisponivel(Sku sku) {
         if (produtoRepository.existePorSku(sku)) {
-            throw new IllegalArgumentException("SKU já cadastrado");
+            throw new SkuJaCadastradoException("SKU já cadastrado");
         }
     }
 
     private void validarEanDisponivel(Ean ean) {
         if (produtoRepository.existePorEan(ean)) {
-            throw new IllegalArgumentException("EAN já cadastrado");
+            throw new EanJaCadastradoException("EAN já cadastrado");
         }
     }
 

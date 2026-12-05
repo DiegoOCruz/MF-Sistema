@@ -46,18 +46,20 @@ MF_Sistema/
 
 ## Local development
 
-The current Docker Compose setup runs the `catalog-service` and its PostgreSQL 17 database. The Compose file is at the repository root; the local `.env` file there supplies `POSTGRES_PASSWORD` and is ignored by Git. Flyway manages the database schema through versioned SQL files in `backend/catalog-service/src/main/resources/db/migration`. Migration `V1__create_produtos.sql` creates the initial `produtos` table, and `V2__add_franquia_to_produtos.sql` adds the product franchise.
+The root `compose.yaml` currently runs separate PostgreSQL 17 databases for Catalog and Inventory, `catalog-service`, `inventory-service`, Eureka (`discovery-server`), and `config-server`. The ignored root `.env` supplies `POSTGRES_PASSWORD` and `INVENTORY_DB_PASSWORD`. Flyway manages each service's schema through versioned SQL migrations in its own service directory.
 
 Run these commands from the repository root:
 
 ```powershell
-docker compose up --build -d
-docker compose ps
-docker compose logs --tail=100 catalog-service
-docker compose exec catalog-db psql -U catalog_user -d catalog_db
+docker compose -f compose.yaml up --build -d
+docker compose -f compose.yaml ps
+docker compose -f compose.yaml logs --tail=100 catalog-service
+docker compose -f compose.yaml exec catalog-db psql -U catalog_user -d catalog_db
 ```
 
-The service is published at `http://localhost:8081` and PostgreSQL at `localhost:5432`. Catalog routes include `GET /produtos`, `GET /produtos/{id}`, searches by name, franchise, and figure number, `POST /produtos`, `PUT /produtos/{id}`, `DELETE /produtos/{id}` (logical deactivation), and `PATCH /produtos/{id}/ativar`. Delete and activation return `204 No Content`. The Maven suite has 23 passing tests across context, service, and validation; routes were also exercised manually against PostgreSQL. The named `catalog_db_data` volume keeps database data when containers stop. `docker compose down -v` also deletes that volume and its data. The `produto_laboratorio` table used for SQL practice was temporary and is not part of the application schema.
+The catalog API is published at `http://localhost:8081`; Inventory is at `http://localhost:8082`, Eureka at `http://localhost:8761`, and Config Server at `http://localhost:8888`. Both catalog and inventory have been observed as `UP` in Eureka. Catalog uses host port `5432`; Inventory uses `5433`. Catalog routes include `GET /produtos`, `GET /produtos/{id}`, searches by name, franchise, and figure number, `POST /produtos`, `PUT /produtos/{id}`, `DELETE /produtos/{id}` (logical deactivation), and `PATCH /produtos/{id}/ativar`. Delete and activation return `204 No Content`. Catalog service, validation, and controller tests are part of the suite.
+
+The first Inventory flow is implemented: `POST /estoque/entradas` accepts `produtoId` and `quantidade`, looks up the product through Eureka, allocates normal Funkos to free positions (creating boxes when needed), and persists boxes and positions in its own database. `GET /estoque/produtos/{produtoId}/localizacoes` returns physical locations. Intake and lookup were exercised against real PostgreSQL; the user confirmed the returned locations and persistence of all six positions in a box. Inventory service, controller, and context tests were also reported passing. Movement history, operator attribution, duplicate-intake protection, and outbound/return flows remain to be implemented. Named volumes `catalog_db_data` and `inventory_db_data` keep their respective databases when containers stop. `docker compose -f compose.yaml down -v` also deletes those volumes and their data.
 
 ## Initial architecture
 
@@ -87,7 +89,7 @@ Each service will have clear boundaries and own its data. Olist remains responsi
 - Prefer immutability where it makes sense. Persisted entities may need specific constructors and JPA mappings; we will handle that without exposing public setters.
 - Use inheritance sparingly, when there is a stable “is-a” relationship. Prefer composition when it better represents the domain.
 - Versioned APIs, input validation, consistent error handling, logs, and automated tests focused on business rules.
-- Automated tests are part of the project. On 2026-11-19, `mvn test` passed with 23 tests covering context, service, and validation. Controller tests remain to be written.
+- Automated tests are part of the project. Context, service, validation, and controller tests exist for the implemented flows; recent runs were reported as passing.
 - Use Docker and Docker Compose to run the application and its dependencies locally.
 
 ## Development roadmap
